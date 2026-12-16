@@ -2,6 +2,8 @@ import os
 import json
 import asyncio
 import tempfile
+import threading
+from http.server import HTTPServer, BaseHTTPRequestHandler
 import google.generativeai as genai
 from dotenv import load_dotenv
 from supabase import create_client, Client
@@ -282,6 +284,21 @@ async def handle_video(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await status_msg.edit_text(f"Video save karne mein error: {e}")
 
 
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"Bot is running")
+
+
+def run_health_server():
+    server = HTTPServer(
+        ("0.0.0.0", int(os.environ.get("PORT", 10000))),
+        HealthHandler
+    )
+    server.serve_forever()
+
+
 def main():
     asyncio.set_event_loop(asyncio.new_event_loop())
     app = Application.builder().token(TELEGRAM_TOKEN).concurrent_updates(True).build()
@@ -290,6 +307,7 @@ def main():
     app.add_handler(MessageHandler(filters.VIDEO, handle_video))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
     print("Second Brain Bot chal raha hai...", flush=True)
+    threading.Thread(target=run_health_server, daemon=True).start()
     app.run_polling()
 
 
